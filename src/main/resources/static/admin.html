@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Admin - Manage Cryptocurrencies</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+  <!-- Select2 CSS for searchable dropdown -->
+  <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+
+  <style>
+    body {
+      background-color: #1c1c1c;
+      color: #f8f9fa;
+      padding: 2rem;
+    }
+    h2 {
+      color: #ffc107;
+      text-shadow: 0 0 5px rgba(255,193,7,0.8);
+    }
+    .btn-custom {
+      background-color: #ffc107;
+      color: #212529;
+      font-weight: 600;
+    }
+    .btn-custom:hover {
+      background-color: #e0a800;
+    }
+    /* Select2 dropdown styles to make text white and background dark */
+    .select2-container--default .select2-selection--single {
+      background-color: #343a40 !important;  /* dark background */
+      color: #f8f9fa !important;             /* light text */
+      border: 1px solid #ffc107;
+      height: 38px;
+      padding: 5px 10px;
+      border-radius: 4px;
+    }
+
+    .select2-container--default .select2-selection--single .select2-selection__rendered {
+      color: #f8f9fa !important;
+      line-height: 28px;
+    }
+
+    .select2-container--default .select2-results > .select2-results__options {
+      background-color: #343a40 !important;  /* dropdown results bg */
+      color: #f8f9fa !important;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .select2-container--default .select2-results__option--highlighted[aria-selected] {
+      background-color: #ffc107 !important; /* highlight bg */
+      color: #212529 !important;             /* highlight text dark */
+    }
+
+    .select2-container--default .select2-results__option {
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h2>Admin Panel - Manage Cryptocurrencies</h2>
+      <a href="admin-dashboard.html" class="btn btn-primary">← Back to Home</a>
+    </div>
+
+    <button class="btn btn-primary mb-3" onclick="updatePrices()">Update Prices</button>
+
+    <!-- Add New Crypto -->
+    <div class="card mb-4 text-dark">
+      <div class="card-header bg-warning fw-bold">Add New Cryptocurrency</div>
+      <div class="card-body">
+        <form id="addCryptoForm" class="row g-3">
+          <div class="col-md-6">
+            <select id="cryptoName" class="form-select" style="width: 100%;" required>
+              <option value="">-- Select Cryptocurrency --</option>
+              <!-- Options will be loaded dynamically -->
+            </select>
+          </div>
+          <div class="col-md-4">
+			<input type="number" id="cryptoPrice" class="form-control" placeholder="Price (USD)" required min="0" step="any" />
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-custom w-100">Add</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Button to Crypto List Page -->
+    <div class="mb-4">
+      <a href="crypto-list.html" class="btn btn-info">Manage Cryptocurrencies List</a>
+    </div>
+
+    <!-- Crypto List -->
+    <div class="table-responsive">
+      <table class="table table-bordered table-dark table-striped text-center align-middle">
+        <thead class="table-warning text-dark">
+          <tr>
+            <th>ID</th>
+            <th>Cryptocurrency</th>
+            <th>Price (USD)</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="cryptoTableBody">
+          <!-- Data will be populated here -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- jQuery -->
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <!-- Select2 JS -->
+  <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+  <script>
+    const adminId = localStorage.getItem('adminId');
+    if (!adminId) {
+      alert('Please login as admin to access this page.');
+      window.location.href = 'admin-login.html';
+    }
+
+    const API_URL = "http://localhost:8080/api/admin/cryptos";
+
+    // Load all cryptocurrencies and display in table
+    function loadCryptos() {
+      fetch(API_URL)
+        .then(res => res.json())
+        .then(data => {
+          const tbody = document.getElementById("cryptoTableBody");
+          tbody.innerHTML = "";
+
+          data.forEach(crypto => {
+            const row = document.createElement("tr");
+            row.innerHTML = `
+              <td>${crypto.cryptoId}</td>
+              <td>${crypto.cryptoName}</td>
+              <td>
+                <input type="number" value="${crypto.price}" min="0" step="0.01" class="form-control price-input" data-id="${crypto.cryptoId}" />
+              </td>
+              <td>
+                <button class="btn btn-sm btn-success me-2 update-btn" data-id="${crypto.cryptoId}">Update</button>
+                <button class="btn btn-sm btn-danger delete-btn" data-id="${crypto.cryptoId}">Delete</button>
+              </td>
+            `;
+            tbody.appendChild(row);
+          });
+        });
+    }
+
+    // Update all prices using backend and reload list
+    function updatePrices() {
+      fetch(`${API_URL}/update-prices`, { method: 'POST' })
+        .then(res => res.text())
+        .then(msg => {
+          alert(msg);
+          loadCryptos(); // refresh table after update
+        })
+        .catch(err => alert("Error: " + err));
+    }
+
+    // Load top cryptocurrencies from backend and populate dropdown with Select2
+    function loadCryptoDropdown() {
+      fetch("http://localhost:8080/api/admin/cryptos/coingecko-top-cryptos")
+        .then(res => res.json())
+        .then(data => {
+          const select = $('#cryptoName');
+          select.empty();
+          select.append('<option value="">-- Select Cryptocurrency --</option>');
+          data.forEach(coin => {
+            select.append(`<option value="${coin.id}">${coin.name}</option>`);
+          });
+          select.select2({
+            placeholder: "-- Select Cryptocurrency --",
+            allowClear: true,
+            width: 'resolve'
+          });
+        })
+        .catch(err => {
+          console.error('Failed to load top cryptos:', err);
+          alert('Failed to load cryptocurrency list');
+        });
+    }
+
+    // When crypto selected, fetch current price and fill price input
+    $('#cryptoName').on('change', function () {
+      const selectedId = $(this).val();
+      if (!selectedId) {
+        $('#cryptoPrice').val('');
+        return;
+      }
+
+      fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${selectedId}&vs_currencies=usd`)
+        .then(res => res.json())
+        .then(data => {
+          const price = data[selectedId]?.usd;
+          if (price !== undefined) {
+            $('#cryptoPrice').val(price);
+          } else {
+            $('#cryptoPrice').val('');
+          }
+        })
+        .catch(() => {
+          $('#cryptoPrice').val('');
+          alert('Failed to fetch price for selected crypto');
+        });
+    });
+
+    // Add new crypto form submit
+	$('#addCryptoForm').on('submit', function (e) {
+	  e.preventDefault();
+	  const name = $('#cryptoName').val();
+	  const priceStr = $('#cryptoPrice').val();
+	  const price = parseFloat(priceStr);
+
+	  if (isNaN(price) || price < 0) {
+	    alert("Please enter a valid price (number >= 0).");
+	    return;
+	  }
+
+	  fetch(API_URL, {
+	    method: "POST",
+	    headers: { "Content-Type": "application/json" },
+	    body: JSON.stringify({ cryptoName: name, price: price }) // send number, not string
+	  })
+	  .then(res => {
+	    if (!res.ok) throw new Error("Failed to add crypto");
+	    return res.json();
+	  })
+	  .then(() => {
+	    alert("Cryptocurrency added!");
+	    $('#addCryptoForm')[0].reset();
+	    $('#cryptoName').val(null).trigger('change');
+	    loadCryptos();
+	  })
+	  .catch(err => alert("Error: " + err.message));
+	});
+
+
+    // Update or Delete buttons handler
+	// Update or Delete buttons handler
+	$('#cryptoTableBody').on('click', 'button', function () {
+	  const id = $(this).data('id');
+
+	  if ($(this).hasClass('update-btn')) {
+	    const updatedPriceStr = $(`input[data-id='${id}']`).val();
+	    const updatedPrice = parseFloat(updatedPriceStr);
+
+	    if (isNaN(updatedPrice) || updatedPrice < 0) {
+	      alert("Please enter a valid non-negative price.");
+	      return;
+	    }
+
+	    fetch(`${API_URL}/${id}`, {
+	      method: "PUT",
+	      headers: { "Content-Type": "application/json" },
+	      body: JSON.stringify({ price: updatedPrice })
+	    })
+	      .then(res => {
+	        if (!res.ok) throw new Error("Update failed");
+	        return res.json();
+	      })
+	      .then(() => {
+	        alert("Price updated!");
+	        loadCryptos();
+	      })
+	      .catch(err => alert("Error: " + err.message));
+	  }
+
+	  if ($(this).hasClass('delete-btn')) {
+	    if (!confirm("Are you sure you want to delete this cryptocurrency?")) return;
+
+	    fetch(`${API_URL}/${id}`, { method: "DELETE" })
+	      .then(res => {
+	        if (!res.ok) {
+	          if(res.status === 409) {
+	            throw new Error("Delete failed: Cryptocurrency is in use and cannot be deleted.");
+	          } else {
+	            throw new Error("Delete failed");
+	          }
+	        }
+	        return res.text();
+	      })
+	      .then(() => {
+	        alert("Cryptocurrency deleted!");
+	        loadCryptos();
+	      })
+	      .catch(err => alert("Error: " + err.message));
+	  }
+	});
+
+    // Initial load
+    loadCryptos();
+    loadCryptoDropdown();
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cryptocurrency List</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body {
+      background-color: #121212;
+      color: #f8f9fa;
+      padding: 2rem;
+    }
+    h2 {
+      color: #ffc107;
+      margin-bottom: 1.5rem;
+    }
+    .btn-update {
+      background-color: #28a745;
+      color: white;
+    }
+    .btn-update:hover {
+      background-color: #218838;
+    }
+    .btn-delete {
+      background-color: #dc3545;
+      color: white;
+    }
+    .btn-delete:hover {
+      background-color: #c82333;
+    }
+    input.price-input {
+      width: 100px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>Cryptocurrency List</h2>
+    <a href="admin.html" class="btn btn-primary mb-3">← Back to Admin Panel</a>
+    <table class="table table-dark table-striped table-bordered text-center align-middle">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Price (USD)</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="cryptoTableBody">
+        <!-- Data will be loaded here -->
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const API_URL = "http://localhost:8080/api/admin/cryptos";
+
+    function loadCryptos() {
+      fetch(API_URL)
+        .then(res => res.json())
+        .then(data => {
+          const tbody = document.getElementById("cryptoTableBody");
+          tbody.innerHTML = "";
+
+          data.forEach(crypto => {
+            const row = document.createElement("tr");
+            row.innerHTML = `
+              <td>${crypto.cryptoId}</td>
+              <td>${crypto.cryptoName}</td>
+              <td>
+                <input type="number" class="price-input form-control" min="0" step="0.01" value="${crypto.price}" data-id="${crypto.cryptoId}" />
+              </td>
+              <td>
+                <button class="btn btn-update btn-sm me-2" data-id="${crypto.cryptoId}">Update</button>
+                <button class="btn btn-delete btn-sm" data-id="${crypto.cryptoId}">Delete</button>
+              </td>
+            `;
+            tbody.appendChild(row);
+          });
+        });
+    }
+
+    document.getElementById("cryptoTableBody").addEventListener("click", function(e) {
+      const id = e.target.dataset.id;
+      if (!id) return;
+
+      if (e.target.classList.contains("btn-update")) {
+        const input = document.querySelector(`input[data-id='${id}']`);
+        const updatedPrice = parseFloat(input.value);
+        if (isNaN(updatedPrice) || updatedPrice < 0) {
+          alert("Enter a valid price.");
+          return;
+        }
+
+        fetch(`${API_URL}/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ price: updatedPrice })
+        })
+          .then(res => {
+            if (!res.ok) throw new Error("Failed to update price");
+            alert("Price updated successfully!");
+            loadCryptos();
+          })
+          .catch(err => alert("Error: " + err.message));
+      }
+
+      if (e.target.classList.contains("btn-delete")) {
+        if (!confirm("Are you sure you want to delete this cryptocurrency?")) return;
+
+        fetch(`${API_URL}/${id}`, {
+          method: "DELETE"
+        })
+          .then(res => {
+            if (!res.ok) throw new Error("Failed to delete");
+            alert("Cryptocurrency deleted!");
+            loadCryptos();
+          })
+          .catch(err => alert("Error: " + err.message));
+      }
+    });
+
+    loadCryptos();
+  </script>
+</body>
+</html>
